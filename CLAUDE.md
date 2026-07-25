@@ -62,27 +62,15 @@ score-four/
 
 直推 main 例外：純文件修錯字、CI 修復。其他都走 PR。
 
-## 不可妥協的核心原則
-
-繼承自全域 CLAUDE.md：
-
-- **繁體中文**（台灣 IT 術語）
-- **禁止硬編碼路徑**：`vite.config.js` 的 `base` 已用環境變數
-- **絕對強制 TDD**：適用於 `src/game/` 純邏輯
-- **減法重構**：統一而非添加；先完成再優化
-- **PreToolUse hooks**：保護 `.env`/lock 檔案，不繞過
-
 ## 部署
 
 - 觸發：push `main` → GitHub Actions
 - 流程：checkout → npm ci → npm run build → upload artifact → GH Pages deploy
 - 環境變數：`VITE_BASE` 控制 base path（預設 `/score-four/`，自訂域名時設為 `/`）
 
-## 開發路線圖（Phase 對應）
+## 開發路線圖
 
-詳見 `~/.claude/plans/clever-inventing-rose.md`（P1 結束後會遷移為本 repo 的 `docs/superpowers/specs/`）。
-
-當前 Phase：**P1 搬遷上線**
+詳見 `docs/superpowers/specs/2026-05-03-initial-roadmap.md`。進度以 git log 與 issues 為準，不在本檔寫死階段。
 
 ## 已知議題（P3 之後處理）
 
