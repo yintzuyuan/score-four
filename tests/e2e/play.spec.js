@@ -239,3 +239,65 @@ test('完成同柱 4 連勝：朱方勝畫面顯示', async ({ page }) => {
   await page.locator('#winner-view').click();
   await expect(page.locator('#winner-card')).toBeHidden();
 });
+
+/* === NPC 對戰模式 === */
+
+async function applyNpcMode(page, { difficulty = 'easy', side = '1' } = {}) {
+  await page.locator('#btn-mode').click();
+  await expect(page.locator('#mode-overlay')).toBeVisible();
+  await page.locator('#mode-overlay [data-mode="ai"]').click();
+  await page.locator(`#mode-overlay [data-difficulty="${difficulty}"]`).click();
+  await page.locator(`#mode-overlay [data-side="${side}"]`).click();
+  await page.locator('#mode-apply').click();
+}
+
+test('NPC 模式：人類落子後 NPC 自動回應', async ({ page }) => {
+  await applyNpcMode(page, { difficulty: 'easy', side: '1' });
+  await expect(page.locator('#mode-overlay')).toBeHidden();
+  await expect(page.locator('#header-meta')).toHaveText('4 × 4 × 4 · VS NPC · 簡單');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter'); // 人類落子（第 1 手）
+  // NPC 思考 500ms 後落子 → 輪回人類第 3 手
+  await expect(page.locator('#turn-num')).toHaveText('第 3 手', { timeout: 3000 });
+  await expect(page.locator('#turn-label')).toHaveText('朱方落子');
+});
+
+test('執青後手：NPC 開局', async ({ page }) => {
+  await applyNpcMode(page, { difficulty: 'easy', side: '2' });
+  // 新局由 NPC（朱）先落 → 第 2 手輪到人類（青）
+  await expect(page.locator('#turn-num')).toHaveText('第 2 手', { timeout: 3000 });
+  await expect(page.locator('#turn-label')).toHaveText('青方落子');
+});
+
+test('NPC 模式悔棋：一次退兩手回到人類回合', async ({ page }) => {
+  await applyNpcMode(page, { difficulty: 'easy', side: '1' });
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#turn-num')).toHaveText('第 3 手', { timeout: 3000 });
+  await page.keyboard.press('z');
+  await expect(page.locator('#turn-num')).toHaveText('第 1 手');
+  await expect(page.locator('#turn-label')).toHaveText('朱方落子');
+});
+
+test('對局中切換對戰設定：先過確認卡', async ({ page }) => {
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter'); // 雙人模式落 2 子
+  await expect(page.locator('#turn-num')).toHaveText('第 3 手');
+  await page.locator('#btn-mode').click();
+  await page.locator('#mode-overlay [data-mode="ai"]').click();
+  await page.locator('#mode-apply').click();
+  await expect(page.locator('#confirm-overlay')).toBeVisible();
+  await page.locator('#confirm-ok').click();
+  await expect(page.locator('#turn-num')).toHaveText('第 1 手');
+  await expect(page.locator('#header-meta')).toContainText('VS NPC');
+});
+
+test('對戰偏好持久化：reload 後保留模式與難度', async ({ page }) => {
+  await applyNpcMode(page, { difficulty: 'hard', side: '1' });
+  await expect(page.locator('#header-meta')).toHaveText('4 × 4 × 4 · VS NPC · 困難');
+  await page.reload();
+  await expect(page.locator('#turn-label')).toBeVisible();
+  await expect(page.locator('#header-meta')).toHaveText('4 × 4 × 4 · VS NPC · 困難');
+});

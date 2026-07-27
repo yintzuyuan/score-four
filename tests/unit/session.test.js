@@ -41,7 +41,9 @@ describe('createSession — 預設與載入', () => {
     const bad = createSession({ storage: fakeStorage({ [KEY]: '{not json' }) });
     expect(bad.getState().mode).toBe('pvp');
     const invalid = createSession({
-      storage: fakeStorage({ [KEY]: JSON.stringify({ mode: 'zerg', difficulty: 9, humanPlayer: 3 }) }),
+      storage: fakeStorage({
+        [KEY]: JSON.stringify({ mode: 'zerg', difficulty: 9, humanPlayer: 3 }),
+      }),
     });
     expect(invalid.getState()).toMatchObject({ mode: 'pvp', difficulty: 'medium', humanPlayer: 1 });
   });
@@ -61,7 +63,11 @@ describe('createSession — setter 驗證與持久化', () => {
       humanPlayer: 2,
       phase: 'aiThinking',
     });
-    expect(JSON.parse(storage.data[KEY])).toEqual({ mode: 'ai', difficulty: 'easy', humanPlayer: 2 });
+    expect(JSON.parse(storage.data[KEY])).toEqual({
+      mode: 'ai',
+      difficulty: 'easy',
+      humanPlayer: 2,
+    });
   });
 
   test('非法值 throw', () => {
