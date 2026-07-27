@@ -56,7 +56,7 @@ function pickRandom(arr, rng) {
 
 /**
  * NPC 著手入口。三級難度:
- * - easy(隨手):能贏就贏,否則隨機、不防守
+ * - easy(隨手):贏 > 擋 > 隨機(不做不送子與位置評分)
  * - medium(穩健):贏 > 擋 > 不送子 > evaluate 位置評分
  * - hard(深算):贏 > minimax 搜尋(見 findBestMove)
  *
@@ -71,11 +71,11 @@ export function pickMove(board, aiPlayer, difficulty, rng = Math.random) {
   if (moves.length === 0) return null;
   const win = findWinningMove(board, aiPlayer);
   if (win) return win;
-  if (difficulty === 'easy') return pickRandom(moves, rng);
   if (difficulty === 'hard') return findBestMove(board, aiPlayer, { rng });
   const opponent = aiPlayer === 1 ? 2 : 1;
   const block = findWinningMove(board, opponent);
   if (block) return block;
+  if (difficulty === 'easy') return pickRandom(moves, rng);
   const safe = moves.filter((m) => !isSuicide(board, m.x, m.z, aiPlayer));
   const pool = safe.length > 0 ? safe : moves;
   let best = [];

@@ -57,11 +57,15 @@ describe('pickMove — 三級共通', () => {
 });
 
 describe('pickMove — easy(隨手)', () => {
-  test('不防守:對手三連在即也照隨機下', () => {
-    // 對手 (1,1) 三連,easy 用 rng=0 會選 legalMoves 第一個 (0,0) 而非擋 (1,1)
+  test('擋對手一步必勝(2026-07-27 實機回饋調整)', () => {
     const board = boardWithColumn(1, 1, 2, 3);
-    const move = pickMove(board, 1, 'easy', fixedRng);
-    expect(move).toEqual({ x: 0, z: 0 });
+    expect(pickMove(board, 1, 'easy', fixedRng)).toEqual({ x: 1, z: 1 });
+  });
+
+  test('無立即威脅時隨機(不做位置評分)', () => {
+    // 對手僅兩連,不構成一步必勝;easy 用 rng=0 選 legalMoves 第一個 (0,0)
+    const board = boardWithColumn(1, 1, 2, 2);
+    expect(pickMove(board, 1, 'easy', fixedRng)).toEqual({ x: 0, z: 0 });
   });
 });
 
