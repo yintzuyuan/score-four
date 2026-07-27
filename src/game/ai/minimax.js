@@ -71,7 +71,15 @@ export function findBestMove(
         board[x][z][y] = aiPlayer;
         let score;
         try {
-          score = -negamax(board, opponentOf(aiPlayer), depth - 1, -Infinity, Infinity, deadline, now);
+          score = -negamax(
+            board,
+            opponentOf(aiPlayer),
+            depth - 1,
+            -Infinity,
+            Infinity,
+            deadline,
+            now
+          );
         } finally {
           board[x][z][y] = 0;
         }
