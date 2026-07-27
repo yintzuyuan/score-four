@@ -1,6 +1,7 @@
 import { describe, test, expect } from 'vitest';
-import { newBoard, SIZE } from '../../src/game/board.js';
+import { newBoard, columnHeight, SIZE } from '../../src/game/board.js';
 import { pickMove, legalMoves, findWinningMove } from '../../src/game/ai/pick-move.js';
+import { evaluate } from '../../src/game/ai/evaluate.js';
 
 const fixedRng = () => 0;
 
@@ -103,6 +104,50 @@ describe('pickMove — medium(穩健)', () => {
     board[3][0][0] = 1;
     const move = pickMove(board, 1, 'medium', fixedRng);
     expect(move).not.toEqual({ x: 3, z: 0 });
+  });
+});
+
+describe('pickMove — medium 位置評分取前三名隨機(2026-07-27 調弱)', () => {
+  // 盤面:最佳分並列兩個(雙活二延伸點)、第三名分數較低——
+  // 舊行為(argmax 並列隨機)任何 rng 都只挑最佳分,取前三名隨機才會挑到第三名
+  function boardUniqueTop() {
+    const board = newBoard();
+    board[1][1][0] = 1;
+    board[2][1][0] = 1;
+    board[0][3][0] = 2;
+    return board;
+  }
+
+  function scoreTable(board) {
+    return legalMoves(board)
+      .map((m) => {
+        const y = columnHeight(board, m.x, m.z);
+        board[m.x][m.z][y] = 1;
+        const score = evaluate(board, 1);
+        board[m.x][m.z][y] = 0;
+        return { m, score };
+      })
+      .sort((a, b) => b.score - a.score);
+  }
+
+  test('會挑到非最佳分的前段候選(不再永遠最佳)', () => {
+    const scored = scoreTable(boardUniqueTop());
+    const bestScore = scored[0].score;
+    const pickScores = [0, 0.5, 0.99].map((v) => {
+      const pick = pickMove(boardUniqueTop(), 1, 'medium', () => v);
+      return scored.find((s) => s.m.x === pick.x && s.m.z === pick.z).score;
+    });
+    expect(Math.min(...pickScores)).toBeLessThan(bestScore);
+  });
+
+  test('任何 rng 都只從前三名挑(不會挑到爛點)', () => {
+    const scored = scoreTable(boardUniqueTop());
+    const thirdScore = scored[2].score;
+    for (const v of [0, 0.25, 0.5, 0.75, 0.99]) {
+      const pick = pickMove(boardUniqueTop(), 1, 'medium', () => v);
+      const pickScore = scored.find((s) => s.m.x === pick.x && s.m.z === pick.z).score;
+      expect(pickScore).toBeGreaterThanOrEqual(thirdScore);
+    }
   });
 });
 
