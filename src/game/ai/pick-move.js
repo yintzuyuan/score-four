@@ -78,16 +78,12 @@ export function pickMove(board, aiPlayer, difficulty, rng = Math.random) {
   if (difficulty === 'easy') return pickRandom(moves, rng);
   const safe = moves.filter((m) => !isSuicide(board, m.x, m.z, aiPlayer));
   const pool = safe.length > 0 ? safe : moves;
-  let best = [];
-  let bestScore = -Infinity;
-  for (const m of pool) {
-    const s = withMove(board, m.x, m.z, aiPlayer, () => evaluate(board, aiPlayer));
-    if (s > bestScore) {
-      bestScore = s;
-      best = [m];
-    } else if (s === bestScore) {
-      best.push(m);
-    }
-  }
-  return pickRandom(best, rng);
+  // 位置評分取前三名隨機:防守紀律不變,選點不永遠最佳(2026-07-27 實機回饋調弱)
+  const scored = pool.map((m) => ({
+    m,
+    score: withMove(board, m.x, m.z, aiPlayer, () => evaluate(board, aiPlayer)),
+  }));
+  scored.sort((a, b) => b.score - a.score);
+  const top = scored.slice(0, 3);
+  return top[Math.floor(rng() * top.length)].m;
 }
