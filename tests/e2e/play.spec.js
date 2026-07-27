@@ -240,6 +240,27 @@ test('完成同柱 4 連勝：朱方勝畫面顯示', async ({ page }) => {
   await expect(page.locator('#winner-card')).toBeHidden();
 });
 
+/* === 羅盤與方位 === */
+
+test('羅盤:預設視角隱藏、拖轉後出現、點擊回正再隱藏', async ({ page }) => {
+  await expect(page.locator('#compass')).toBeHidden();
+  const canvas = page.locator('canvas').first();
+  const box = await canvas.boundingBox();
+  const cx = box.x + box.width * 0.5;
+  const cy = box.y + box.height * 0.5;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx + 120, cy + 40, { steps: 10 });
+  await page.mouse.up();
+  await expect(page.locator('#compass')).toBeVisible();
+  await page.locator('#compass').click();
+  await expect(page.locator('#compass')).toBeHidden();
+});
+
+test('重置視角按鈕已移除(職責併入羅盤,R 鍵保留)', async ({ page }) => {
+  await expect(page.locator('#btn-reset-view')).toHaveCount(0);
+});
+
 /* === NPC 對戰模式 === */
 
 async function applyNpcMode(page, { difficulty = 'easy', side = '1' } = {}) {
