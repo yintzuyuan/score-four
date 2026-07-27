@@ -22,11 +22,17 @@ score-four/
 ├── src/
 │   ├── main.js                     # 主程式（P2 後拆分為 game/three/ui 模組）
 │   ├── styles/main.css             # 樣式
-│   ├── game/                       # P2：純遊戲邏輯（可單元測試）
+│   ├── game/                       # 純遊戲邏輯（可單元測試）
 │   │   ├── board.js
 │   │   ├── win-lines.js
 │   │   ├── check-win.js
-│   │   └── screen-dir.js
+│   │   ├── screen-dir.js
+│   │   ├── selection.js            # P5：選擇狀態機 reducer
+│   │   ├── session.js              # P6：對戰模式 store
+│   │   └── ai/                     # P6：NPC 三級難度
+│   │       ├── evaluate.js
+│   │       ├── minimax.js
+│   │       └── pick-move.js
 │   └── types.js                    # P2：JSDoc typedef
 ├── tests/                          # P2 之後
 │   ├── unit/                       # Vitest
@@ -70,17 +76,17 @@ score-four/
 
 ## 開發路線圖
 
-詳見 `docs/superpowers/specs/2026-05-03-initial-roadmap.md`。進度以 git log 與 issues 為準，不在本檔寫死階段。
+- 初始路線圖（P1–P4）：`docs/superpowers/specs/2026-05-03-initial-roadmap.md`
+- UX 深化 + NPC 對戰（P5–P6）：`docs/superpowers/specs/2026-07-27-ux-npc-design.md`
 
-## 已知議題（P3 之後處理）
+進度以 git log 與 issues 為準，不在本檔寫死階段。
 
-- 視角控制目前用 H/V slider，將改為 OrbitControls 拖拽
-- 鍵盤方向投影（`screenDirToBoardDir`）在某些視角下不直覺，待調查
-- 獲勝後 overlay 全螢幕遮住連線本體，將改為側邊卡片
-- 規則按鈕用 `alert()` 跳瀏覽器原生視窗，將改為 in-game overlay（半透明背景、可關閉、首次自動顯示）
-- 棋珠堆疊時辨識度不足，需要 rim light/outline 處理
+## 已知議題
+
+- 棋珠陰影中央破洞 + 疊加陰影破洞（shadow acne，#15）
 
 ## 暫時不做（範圍外）
 
-- AI 對手、線上多人、不同盤面尺寸（5×5×5）、玩家系統
+- 線上多人、不同盤面尺寸（5×5×5）、玩家系統
 - 統計面板、棋譜回放、雲端存檔
+- NPC 深度搜尋移入 Web Worker（同步時間預算制已足夠，實測卡頓才升級）

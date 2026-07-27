@@ -21,7 +21,7 @@
 
 <header>
   <div class="title"><span class="zh">方垛式四子棋</span><span>Score Four</span></div>
-  <div class="meta">4 × 4 × 4 · LOCAL HOTSEAT</div>
+  <div class="meta" id="header-meta">4 × 4 × 4 · LOCAL HOTSEAT</div>
 </header>
 
 <main>
@@ -129,6 +129,46 @@
     </aside>
   </div>
 
+  <!-- 對戰設定：模式 / 難度 / 先後手 -->
+  <div class="rules-overlay" id="mode-overlay" hidden>
+    <div class="rules-backdrop" id="mode-backdrop"></div>
+    <aside
+      class="rules-card confirm-card mode-card"
+      role="dialog"
+      aria-labelledby="mode-title"
+      aria-modal="true"
+    >
+      <button class="rules-close" id="mode-close" aria-label="關閉對戰設定">×</button>
+      <div class="rules-eyebrow">對戰 · MATCH</div>
+      <h2 class="rules-title" id="mode-title">對戰設定</h2>
+      <div class="mode-group">
+        <div class="mode-group-label">模式</div>
+        <div class="mode-group-options">
+          <button class="btn seg" data-mode="pvp">雙人對戰</button>
+          <button class="btn seg" data-mode="ai">NPC 對戰</button>
+        </div>
+      </div>
+      <div class="mode-group" id="mode-difficulty">
+        <div class="mode-group-label">難度</div>
+        <div class="mode-group-options">
+          <button class="btn seg" data-difficulty="easy">簡單</button>
+          <button class="btn seg" data-difficulty="medium">中等</button>
+          <button class="btn seg" data-difficulty="hard">困難</button>
+        </div>
+      </div>
+      <div class="mode-group" id="mode-side">
+        <div class="mode-group-label">先後手</div>
+        <div class="mode-group-options">
+          <button class="btn seg" data-side="1">執朱先手</button>
+          <button class="btn seg" data-side="2">執青後手</button>
+        </div>
+      </div>
+      <div class="winner-actions">
+        <button class="btn primary" id="mode-apply">套用並開新局</button>
+      </div>
+    </aside>
+  </div>
+
   <!-- 通用確認卡：對局中的破壞性操作先確認（新局、切換對戰設定） -->
   <div class="rules-overlay" id="confirm-overlay" hidden>
     <div class="rules-backdrop" id="confirm-backdrop"></div>
@@ -166,6 +206,7 @@
 <footer>
   <div class="controls">
     <button class="btn primary" id="btn-new">新局</button>
+    <button class="btn" id="btn-mode">對戰</button>
     <button class="btn" id="btn-undo">悔棋</button>
     <button class="btn" id="btn-reset-view">重置視角</button>
     <button class="btn" id="btn-rules">規則</button>
