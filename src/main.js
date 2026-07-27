@@ -4,6 +4,8 @@ import { newBoard, columnHeight, isBoardFull, SIZE } from './game/board.js';
 import { checkWin } from './game/check-win.js';
 import { screenDirToBoardDir } from './game/screen-dir.js';
 import { reduceSelection } from './game/selection.js';
+import { createSession } from './game/session.js';
+import { pickMove } from './game/ai/pick-move.js';
 
 /* ============================================================
    遊戲邏輯
@@ -25,6 +27,32 @@ const BOARD_VISUAL_CENTER = (BOARD_MIN_Y + BOARD_MAX_Y) / 2; // 真正幾何中�
 
 let board, currentPlayer, moveHistory, gameOver, scores;
 let selected = null; // 鍵盤選取的格子 {x, z}，null 表示未啟用
+
+const session = createSession({ storage: window.localStorage });
+
+/* === NPC 回合排程 === */
+const AI_THINK_MS = 500; // 思考節奏:即使算得更快也停這麼久
+let aiMoveTimer = null;
+
+function cancelPendingAiMove() {
+  if (aiMoveTimer) {
+    clearTimeout(aiMoveTimer);
+    aiMoveTimer = null;
+    session.setPhase('humanTurn');
+  }
+}
+
+function maybeScheduleAiMove() {
+  if (gameOver || !session.isAiTurn(currentPlayer)) return;
+  session.setPhase('aiThinking');
+  updateTurnUI();
+  aiMoveTimer = setTimeout(() => {
+    aiMoveTimer = null;
+    const move = pickMove(board, currentPlayer, session.getState().difficulty);
+    session.setPhase('humanTurn');
+    if (move) tryDrop(move.x, move.z);
+  }, AI_THINK_MS);
+}
 
 /* ============================================================
    Three.js
@@ -517,6 +545,7 @@ function tryDrop(x, z) {
   const winLine = checkWin(board, currentPlayer);
   if (winLine) {
     gameOver = true;
+    session.setPhase('over');
     const winningPlayer = currentPlayer;
     setTimeout(() => highlightWinLine(winLine, winningPlayer), 600);
     // 連線完整出現 + 棋珠飄浮先單獨展示 0.5 秒，再讓題詞置中入場
@@ -525,12 +554,14 @@ function tryDrop(x, z) {
     updateScoreboard();
   } else if (isBoardFull(board)) {
     gameOver = true;
+    session.setPhase('over');
     setTimeout(() => showWinner(0), 600);
   } else {
     currentPlayer = currentPlayer === 1 ? 2 : 1;
     updateTurnUI();
   }
   dispatchSelection({ type: 'turnEnd' });
+  maybeScheduleAiMove();
 }
 
 /** 把棋盤座標 [x, y, z] 轉為棋珠中心的 boardGroup 局部座標。 */
@@ -668,6 +699,18 @@ function hideWinnerCard() {
    悔棋 / 新局
    ============================================================ */
 function undoMove() {
+  if (session.getState().mode === 'ai') {
+    // NPC 模式:一次退兩手(NPC + 玩家),悔完永遠輪到玩家;思考中不可悔
+    if (session.getState().phase === 'aiThinking') return;
+    if (moveHistory.length < 2) return;
+    popOneMove();
+    popOneMove();
+  } else {
+    popOneMove();
+  }
+}
+
+function popOneMove() {
   if (moveHistory.length === 0) return;
   if (gameOver) {
     // 從勝負狀態悔棋：扣回剛加的分、清掉勝負視覺與卡片
@@ -678,6 +721,7 @@ function undoMove() {
     }
     hideWinnerCard();
     clearWinHighlight();
+    session.setPhase('humanTurn');
   }
   gameOver = false;
 
@@ -699,6 +743,7 @@ function undoMove() {
 }
 
 function newGame(keepScore = true) {
+  cancelPendingAiMove();
   clearWinHighlight();
   beads.forEach((b) => {
     boardGroup.remove(b.mesh);
@@ -715,22 +760,32 @@ function newGame(keepScore = true) {
 
   hideWinnerCard();
   hideRules();
+  session.setPhase('humanTurn');
   dispatchSelection({ type: 'turnEnd' });
   updateTurnUI();
   updateScoreboard();
+  maybeScheduleAiMove(); // 玩家執青後手時,新局由 NPC 開局
 }
 
 /* ============================================================
    UI
    ============================================================ */
 function updateTurnUI() {
+  const { mode, phase } = session.getState();
+  const thinking = phase === 'aiThinking';
   const dot = document.getElementById('turn-dot');
   dot.classList.toggle('p1', currentPlayer === 1);
   dot.classList.toggle('p2', currentPlayer === 2);
-  document.getElementById('turn-label').textContent = currentPlayer === 1 ? '朱方落子' : '青方落子';
+  document.getElementById('turn-label').textContent = thinking
+    ? 'NPC 思考中…'
+    : currentPlayer === 1
+      ? '朱方落子'
+      : '青方落子';
   document.getElementById('turn-num').textContent = `第 ${moveHistory.length + 1} 手`;
   document.querySelector('.score-cell.p1').classList.toggle('active', currentPlayer === 1);
   document.querySelector('.score-cell.p2').classList.toggle('active', currentPlayer === 2);
+  document.getElementById('btn-undo').disabled =
+    thinking || (mode === 'ai' && moveHistory.length < 2);
 }
 function updateScoreboard() {
   document.getElementById('score-p1').textContent = scores[1];
@@ -775,6 +830,84 @@ function requestNewGame() {
     newGame(true);
   }
 }
+
+/* === 對戰設定選單 === */
+const modeOverlay = document.getElementById('mode-overlay');
+let modePending = null; // UI 局部狀態:選單開啟期間的暫定選擇
+
+function renderModeSegs() {
+  modeOverlay
+    .querySelectorAll('[data-mode]')
+    .forEach((b) => b.classList.toggle('active', b.dataset.mode === modePending.mode));
+  modeOverlay
+    .querySelectorAll('[data-difficulty]')
+    .forEach((b) => b.classList.toggle('active', b.dataset.difficulty === modePending.difficulty));
+  modeOverlay
+    .querySelectorAll('[data-side]')
+    .forEach((b) =>
+      b.classList.toggle('active', Number(b.dataset.side) === modePending.humanPlayer)
+    );
+  const showAiOptions = modePending.mode === 'ai';
+  document.getElementById('mode-difficulty').hidden = !showAiOptions;
+  document.getElementById('mode-side').hidden = !showAiOptions;
+}
+
+function showModeOverlay() {
+  const { mode, difficulty, humanPlayer } = session.getState();
+  modePending = { mode, difficulty, humanPlayer };
+  renderModeSegs();
+  modeOverlay.hidden = false;
+}
+function hideModeOverlay() {
+  modeOverlay.hidden = true;
+  modePending = null;
+}
+function isModeOpen() {
+  return !modeOverlay.hidden;
+}
+
+modeOverlay.addEventListener('click', (e) => {
+  const seg = e.target.closest('.btn.seg');
+  if (!seg || !modePending) return;
+  if (seg.dataset.mode) modePending.mode = seg.dataset.mode;
+  if (seg.dataset.difficulty) modePending.difficulty = seg.dataset.difficulty;
+  if (seg.dataset.side) modePending.humanPlayer = Number(seg.dataset.side);
+  renderModeSegs();
+});
+
+function commitModeChange() {
+  const pending = modePending;
+  hideModeOverlay();
+  session.setMode(pending.mode);
+  session.setDifficulty(pending.difficulty);
+  session.setHumanPlayer(pending.humanPlayer);
+  newGame(true);
+}
+
+document.getElementById('btn-mode').addEventListener('click', showModeOverlay);
+document.getElementById('mode-close').addEventListener('click', hideModeOverlay);
+document.getElementById('mode-backdrop').addEventListener('click', hideModeOverlay);
+document.getElementById('mode-apply').addEventListener('click', () => {
+  if (!gameOver && moveHistory.length >= 2) {
+    showConfirm({
+      title: '切換對戰設定？',
+      body: '將結束目前對局並以新設定重新開始。',
+      okLabel: '開新局',
+      onOk: commitModeChange,
+    });
+  } else {
+    commitModeChange();
+  }
+});
+
+function renderHeaderMeta() {
+  const { mode, difficulty } = session.getState();
+  const label = { easy: '簡單', medium: '中等', hard: '困難' }[difficulty];
+  document.getElementById('header-meta').textContent =
+    mode === 'ai' ? `4 × 4 × 4 · VS NPC · ${label}` : '4 × 4 × 4 · LOCAL HOTSEAT';
+}
+session.subscribe(renderHeaderMeta);
+renderHeaderMeta();
 
 document.getElementById('btn-new').addEventListener('click', requestNewGame);
 document.getElementById('btn-undo').addEventListener('click', undoMove);
@@ -897,7 +1030,7 @@ function flashInvalid(x, z) {
 }
 
 function inputLocked() {
-  return false; // P6b: NPC 思考中 → true
+  return session.getState().phase === 'aiThinking';
 }
 
 function dispatchSelection(event) {
@@ -947,9 +1080,11 @@ document.addEventListener('keydown', (e) => {
       dispatchSelection({ type: 'confirm' });
       break;
     case 'Escape':
-      // 優先序：確認卡 > 規則 overlay > 勝負卡片 > 取消選取
+      // 優先序：確認卡 > 對戰選單 > 規則 overlay > 勝負卡片 > 取消選取
       if (isConfirmOpen()) {
         hideConfirm();
+      } else if (isModeOpen()) {
+        hideModeOverlay();
       } else if (isRulesOpen()) {
         hideRules();
       } else if (gameOver && !document.getElementById('winner-card').hidden) {

@@ -687,6 +687,40 @@ button.btn.primary:hover {
   margin: 14px 0 26px;
 }
 
+/* 對戰設定選單:分段按鈕群 */
+.mode-group {
+  margin: 18px 0;
+}
+.mode-group-label {
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  margin-bottom: 8px;
+}
+.mode-group-options {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mode-group-options .btn.seg {
+  flex: 1;
+  white-space: nowrap;
+}
+.btn.seg.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+.mode-card .winner-actions {
+  margin-top: 26px;
+}
+
+button.btn:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
 @media (max-width: 720px) {
   .rules-card {
     width: calc(100vw - 32px);
