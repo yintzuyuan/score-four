@@ -245,6 +245,71 @@ button.btn.primary:hover {
     0 1px 0 rgba(255, 255, 255, 0.6);
 }
 
+/* === 羅盤：偏離預設視角才浮現、點擊回正 === */
+.compass {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(253, 248, 236, 0.92);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  padding: 0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 2px 8px rgba(61, 52, 42, 0.08);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.3s ease,
+    visibility 0.3s,
+    border-color 0.2s,
+    transform 0.2s;
+  z-index: 6;
+}
+.compass.show {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+.compass:hover {
+  border-color: var(--accent);
+  transform: scale(1.06);
+}
+.compass svg {
+  display: block;
+  width: 30px;
+  height: 30px;
+}
+.compass-ring {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+.compass-tick {
+  fill: var(--accent);
+}
+.compass-needle-n {
+  fill: var(--p1);
+}
+.compass-needle-s {
+  fill: #b8ab97;
+}
+#compass-needle {
+  transform-origin: 20px 20px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .compass {
+    transition: none;
+  }
+}
+
 /* === 勝負時刻：vignette + 題詞卡（colophon） === */
 
 /* 強化的暗角：勝利時刻把畫面推到中央題詞 */

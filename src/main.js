@@ -342,6 +342,55 @@ const lightColumn = new THREE.Mesh(
 lightColumn.position.y = POLE_H / 2;
 boardGroup.add(lightColumn);
 
+/* === 底座座標刻記:x 軸 甲乙丙丁、z 軸 一二三四,對邊各一組隨棋盤旋轉 === */
+const X_LABELS = ['甲', '乙', '丙', '丁'];
+const Z_LABELS = ['一', '二', '三', '四'];
+
+function createGlyphTexture(glyph) {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  // 淺米色:深木底座上才有足夠對比(墨色會沉進木色)
+  ctx.fillStyle = '#f0e6d4';
+  ctx.font = '86px "Songti TC", "Noto Serif TC", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(glyph, 64, 68);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// 底座半寬 2.7、格線半寬 2.4:刻在留白帶中線
+const LABEL_DIST = (SIZE * SPACING + 0.6) / 2 - 0.16;
+const labelGeo = new THREE.PlaneGeometry(0.3, 0.3);
+
+function addCoordLabel(glyph, x, z, rotZ) {
+  const mesh = new THREE.Mesh(
+    labelGeo,
+    new THREE.MeshBasicMaterial({
+      map: createGlyphTexture(glyph),
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+    })
+  );
+  // Euler XYZ:z(面內轉正文字方向)先於 x(壓平到底座頂面)生效
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.rotation.z = rotZ;
+  mesh.position.set(x, 0.013, z);
+  boardGroup.add(mesh);
+}
+
+for (let i = 0; i < SIZE; i++) {
+  const p = (i - (SIZE - 1) / 2) * SPACING;
+  addCoordLabel(X_LABELS[i], p, LABEL_DIST, 0);
+  addCoordLabel(X_LABELS[i], p, -LABEL_DIST, Math.PI);
+  addCoordLabel(Z_LABELS[i], LABEL_DIST, p, Math.PI / 2);
+  addCoordLabel(Z_LABELS[i], -LABEL_DIST, p, -Math.PI / 2);
+}
+
 // 棋珠：MeshPhysicalMaterial + clearcoat 取得瓷釉/玉石邊緣高光
 // 朱紅升一格亮度（#c84238 → #d04a3f）補 ACES tone curve 對紅色飽和的壓縮
 // 藍青在 ACES 下幾乎不變，保持原色
@@ -406,7 +455,41 @@ controls.addEventListener('end', () => {
 });
 
 function resetView() {
+  // reset() 不清殘餘阻尼慣性(sphericalDelta),會在回正後把相機再推偏;
+  // 關閉 damping 跑一次 update 讓它「吃掉並歸零」殘餘量,再 reset 回正
+  controls.enableDamping = false;
+  controls.update();
   controls.reset();
+  controls.enableDamping = true;
+}
+
+/* === 羅盤:偏離預設視角才浮現、點擊回正 === */
+const compassEl = document.getElementById('compass');
+const compassNeedle = document.getElementById('compass-needle');
+compassEl.addEventListener('click', resetView);
+
+const DEFAULT_AZIMUTH_RAD = THREE.MathUtils.degToRad(DEFAULT_AZIMUTH_DEG);
+const DEFAULT_POLAR_RAD = THREE.MathUtils.degToRad(DEFAULT_POLAR_DEG);
+let compassShown = false;
+let lastNeedleDeg = 0;
+
+function updateCompass() {
+  const az = controls.getAzimuthalAngle();
+  const pol = controls.getPolarAngle();
+  const dist = camera.position.distanceTo(controls.target);
+  const deviated =
+    Math.abs(az - DEFAULT_AZIMUTH_RAD) > 0.02 ||
+    Math.abs(pol - DEFAULT_POLAR_RAD) > 0.02 ||
+    Math.abs(dist - DEFAULT_RADIUS) > 0.2;
+  if (deviated !== compassShown) {
+    compassShown = deviated;
+    compassEl.classList.toggle('show', deviated);
+  }
+  const needleDeg = THREE.MathUtils.radToDeg(DEFAULT_AZIMUTH_RAD - az);
+  if (Math.abs(needleDeg - lastNeedleDeg) > 0.5) {
+    lastNeedleDeg = needleDeg;
+    compassNeedle.style.transform = `rotate(${needleDeg}deg)`;
+  }
 }
 
 // 鍵盤旋轉：[ 逆時針、] 順時針，每按一次 azimuth ±15°
@@ -911,7 +994,6 @@ renderHeaderMeta();
 
 document.getElementById('btn-new').addEventListener('click', requestNewGame);
 document.getElementById('btn-undo').addEventListener('click', undoMove);
-document.getElementById('btn-reset-view').addEventListener('click', resetView);
 document.getElementById('winner-replay').addEventListener('click', () => newGame(true));
 document.getElementById('winner-close').addEventListener('click', hideWinnerCard);
 document.getElementById('winner-view').addEventListener('click', hideWinnerCard);
@@ -1192,6 +1274,7 @@ function animate() {
   }
 
   controls.update(); // damping 需要每幀 update
+  updateCompass();
   renderer.render(scene, camera);
 }
 
