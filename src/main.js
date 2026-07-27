@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { newBoard, columnHeight, isBoardFull, SIZE } from './game/board.js';
 import { checkWin } from './game/check-win.js';
 import { screenDirToBoardDir } from './game/screen-dir.js';
+import { reduceSelection } from './game/selection.js';
 
 /* ============================================================
    遊戲邏輯
@@ -191,8 +192,9 @@ for (let x = 0; x < SIZE; x++) {
     pole.castShadow = true;
     boardGroup.add(pole);
 
+    // 半徑 = 半格距:整格柱狀範圍可點(手機 fat-finger 治本),相鄰格不重疊
     const hitbox = new THREE.Mesh(
-      new THREE.CylinderGeometry(BEAD_R * 0.95, BEAD_R * 0.95, POLE_H, 12),
+      new THREE.CylinderGeometry(SPACING * 0.49, SPACING * 0.49, POLE_H, 12),
       new THREE.MeshBasicMaterial({ visible: false })
     );
     hitbox.position.set(px, POLE_H / 2, pz);
@@ -247,6 +249,70 @@ const previewBead = new THREE.Mesh(
   })
 );
 boardGroup.add(previewBead);
+
+/* === 桿位範圍可視化:地磚 + 常駐格線 + 選中光柱 === */
+const TILE_SIZE = SPACING * 0.94;
+const tiles = [];
+const tileGeo = new THREE.PlaneGeometry(TILE_SIZE, TILE_SIZE);
+for (let x = 0; x < SIZE; x++) {
+  for (let z = 0; z < SIZE; z++) {
+    const tile = new THREE.Mesh(
+      tileGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xc84238,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    tile.rotation.x = -Math.PI / 2;
+    tile.position.set((x - (SIZE - 1) / 2) * SPACING, 0.015, (z - (SIZE - 1) / 2) * SPACING);
+    boardGroup.add(tile);
+    tiles.push({ mesh: tile, x, z, flashStart: 0 });
+  }
+}
+
+const cellGridPts = [];
+const cellGridHalf = (SIZE / 2) * SPACING;
+for (let i = 0; i <= SIZE; i++) {
+  const v = -cellGridHalf + i * SPACING;
+  cellGridPts.push(
+    -cellGridHalf,
+    0,
+    v,
+    cellGridHalf,
+    0,
+    v,
+    v,
+    0,
+    -cellGridHalf,
+    v,
+    0,
+    cellGridHalf
+  );
+}
+const cellGridGeo = new THREE.BufferGeometry();
+cellGridGeo.setAttribute('position', new THREE.Float32BufferAttribute(cellGridPts, 3));
+const cellGrid = new THREE.LineSegments(
+  cellGridGeo,
+  new THREE.LineBasicMaterial({ color: 0x5a4632, transparent: true, opacity: 0.3 })
+);
+cellGrid.position.y = 0.012;
+boardGroup.add(cellGrid);
+
+const lightColumn = new THREE.Mesh(
+  new THREE.CylinderGeometry(BEAD_R * 1.15, BEAD_R * 1.15, POLE_H, 24, 1, true),
+  new THREE.MeshBasicMaterial({
+    color: 0xc84238,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  })
+);
+lightColumn.position.y = POLE_H / 2;
+boardGroup.add(lightColumn);
 
 // 棋珠：MeshPhysicalMaterial + clearcoat 取得瓷釉/玉石邊緣高光
 // 朱紅升一格亮度（#c84238 → #d04a3f）補 ACES tone curve 對紅色飽和的壓縮
@@ -370,17 +436,14 @@ function onPointerMove(event) {
   if (gameOver) return;
   if (isDraggingView) {
     renderer.domElement.style.cursor = 'grabbing';
+    setHoverTile(null);
     return;
   }
   updatePointer(event);
   const pole = getPickedPole();
   renderer.domElement.style.cursor =
     pole && columnHeight(board, pole.x, pole.z) < SIZE ? 'pointer' : 'grab';
-  if (!pole) return; // 沒命中柱子不動 selected（避免在棋盤外移動就清掉）
-  if (!selected || selected.x !== pole.x || selected.z !== pole.z) {
-    selected = { x: pole.x, z: pole.z };
-    updateCursor();
-  }
+  setHoverTile(pole && columnHeight(board, pole.x, pole.z) < SIZE ? pole : null);
 }
 
 function onPointerUp() {
@@ -388,8 +451,8 @@ function onPointerUp() {
 }
 
 function onPointerLeave() {
-  // 滑鼠離開 canvas 時 cursor 樣式還原；selected 黏著保留，讓鍵盤可從最後位置接手
   renderer.domElement.style.cursor = '';
+  setHoverTile(null);
 }
 
 function onClick(event) {
@@ -401,10 +464,11 @@ function onClick(event) {
   }
   updatePointer(event);
   const pole = getPickedPole();
-  if (!pole) return;
-  // 同步 selected 到點擊位置（觸控直接 tap 時 pointermove 可能不會先觸發）
-  selected = { x: pole.x, z: pole.z };
-  tryDrop(pole.x, pole.z);
+  if (!pole) {
+    dispatchSelection({ type: 'cancel' });
+    return;
+  }
+  dispatchSelection({ type: 'point', x: pole.x, z: pole.z });
 }
 
 renderer.domElement.addEventListener('pointerdown', onPointerDown);
@@ -465,8 +529,8 @@ function tryDrop(x, z) {
   } else {
     currentPlayer = currentPlayer === 1 ? 2 : 1;
     updateTurnUI();
-    updateCursor();
   }
+  dispatchSelection({ type: 'turnEnd' });
 }
 
 /** 把棋盤座標 [x, y, z] 轉為棋珠中心的 boardGroup 局部座標。 */
@@ -631,7 +695,7 @@ function undoMove() {
 
   currentPlayer = last.player;
   updateTurnUI();
-  updateCursor();
+  updateSelectionVisuals();
 }
 
 function newGame(keepScore = true) {
@@ -651,8 +715,7 @@ function newGame(keepScore = true) {
 
   hideWinnerCard();
   hideRules();
-  selected = null;
-  updateCursor();
+  dispatchSelection({ type: 'turnEnd' });
   updateTurnUI();
   updateScoreboard();
 }
@@ -724,9 +787,35 @@ function setCursorVisible(visible) {
   previewBead.material.opacity = op * 0.45;
 }
 
-function updateCursor() {
+let hoverPole = { x: -1, z: -1 }; // UI 局部狀態：滑鼠掠過的桿位（非選中）
+
+function setHoverTile(pole) {
+  const nx = pole ? pole.x : -1;
+  const nz = pole ? pole.z : -1;
+  if (hoverPole.x === nx && hoverPole.z === nz) return;
+  hoverPole = { x: nx, z: nz };
+  updateSelectionVisuals();
+}
+
+function updateSelectionVisuals() {
+  const playerColor = currentPlayer === 1 ? 0xc84238 : 0x3a7ca5;
+  for (const t of tiles) {
+    if (t.flashStart) continue; // 紅閃衰減由 animate loop 接管
+    const isSelected = selected && selected.x === t.x && selected.z === t.z;
+    const isHover = hoverPole.x === t.x && hoverPole.z === t.z;
+    if (isSelected) {
+      t.mesh.material.color.setHex(playerColor);
+      t.mesh.material.opacity = 0.28;
+    } else if (isHover && !gameOver) {
+      t.mesh.material.color.setHex(0x8a7c6a);
+      t.mesh.material.opacity = 0.1;
+    } else {
+      t.mesh.material.opacity = 0;
+    }
+  }
   if (!selected) {
     setCursorVisible(false);
+    lightColumn.material.opacity = 0;
     return;
   }
   const px = (selected.x - (SIZE - 1) / 2) * SPACING;
@@ -735,6 +824,10 @@ function updateCursor() {
   cursorOuter.position.z = pz;
   cursorInner.position.x = px;
   cursorInner.position.z = pz;
+  lightColumn.position.x = px;
+  lightColumn.position.z = pz;
+  lightColumn.material.color.setHex(playerColor);
+  lightColumn.material.opacity = 0.1;
 
   // 預覽棋珠位置：當前柱子下一個會落到的位置
   const nextY = columnHeight(board, selected.x, selected.z);
@@ -744,41 +837,48 @@ function updateCursor() {
     cursorInner.material.color.setHex(0x8a7c6a);
   } else {
     previewBead.position.set(px, nextY * BEAD_STACK_GAP + BEAD_R + 0.05, pz);
-    const color = currentPlayer === 1 ? 0xc84238 : 0x3a7ca5;
-    previewBead.material.color.setHex(color);
-    previewBead.material.emissive.setHex(color);
+    previewBead.material.color.setHex(playerColor);
+    previewBead.material.emissive.setHex(playerColor);
     previewBead.material.opacity = 0.45;
-    cursorInner.material.color.setHex(color);
+    cursorInner.material.color.setHex(playerColor);
   }
   setCursorVisible(true);
   // 重新打開（避免被 setCursorVisible 全部設成 1）
   if (nextY >= SIZE) previewBead.material.opacity = 0;
 }
 
-function moveSelection(screenDx, screenDz) {
-  if (!selected) {
-    // 第一次按方向鍵：從棋盤中央附近的格子開始
-    selected = { x: 1, z: 1 };
-    updateCursor();
-    return;
-  }
-  const { dx, dz } = screenDirToBoardDir(camera, screenDx, screenDz);
-  const nx = Math.max(0, Math.min(SIZE - 1, selected.x + dx));
-  const nz = Math.max(0, Math.min(SIZE - 1, selected.z + dz));
-  selected = { x: nx, z: nz };
-  updateCursor();
+function flashInvalid(x, z) {
+  const t = tiles.find((tile) => tile.x === x && tile.z === z);
+  if (!t) return;
+  t.flashStart = performance.now();
+  t.mesh.material.color.setHex(0xb05548);
+  t.mesh.material.opacity = 0.5;
 }
 
-function confirmSelection() {
-  if (!selected) {
-    selected = { x: 1, z: 1 };
-    updateCursor();
-    return;
+function inputLocked() {
+  return false; // P6b: NPC 思考中 → true
+}
+
+function dispatchSelection(event) {
+  const r = reduceSelection(selected, event, { board, locked: gameOver || inputLocked() });
+  selected = r.selected;
+  switch (r.effect) {
+    case 'select':
+    case 'clear':
+      updateSelectionVisuals();
+      break;
+    case 'drop':
+      tryDrop(selected.x, selected.z);
+      break;
+    case 'reject-full':
+      flashInvalid(event.x ?? selected?.x, event.z ?? selected?.z);
+      break;
   }
-  if (columnHeight(board, selected.x, selected.z) >= SIZE) return;
-  tryDrop(selected.x, selected.z);
-  // 落子後游標保持在原位（換另一方時可能會想往別處走）
-  updateCursor();
+}
+
+function dispatchKeyMove(screenDx, screenDz) {
+  const { dx, dz } = screenDirToBoardDir(camera, screenDx, screenDz);
+  dispatchSelection({ type: 'move', dx, dz });
 }
 
 document.addEventListener('keydown', (e) => {
@@ -786,34 +886,33 @@ document.addEventListener('keydown', (e) => {
   switch (e.key) {
     case 'ArrowUp':
       e.preventDefault();
-      moveSelection(0, 1);
+      dispatchKeyMove(0, 1);
       break;
     case 'ArrowDown':
       e.preventDefault();
-      moveSelection(0, -1);
+      dispatchKeyMove(0, -1);
       break;
     case 'ArrowLeft':
       e.preventDefault();
-      moveSelection(-1, 0);
+      dispatchKeyMove(-1, 0);
       break;
     case 'ArrowRight':
       e.preventDefault();
-      moveSelection(1, 0);
+      dispatchKeyMove(1, 0);
       break;
     case 'Enter':
     case ' ':
       e.preventDefault();
-      confirmSelection();
+      dispatchSelection({ type: 'confirm' });
       break;
     case 'Escape':
-      // 優先序：規則 overlay > 勝負卡片 > 取消鍵盤選取
+      // 優先序：規則 overlay > 勝負卡片 > 取消選取
       if (isRulesOpen()) {
         hideRules();
       } else if (gameOver && !document.getElementById('winner-card').hidden) {
         hideWinnerCard();
       } else {
-        selected = null;
-        updateCursor();
+        dispatchSelection({ type: 'cancel' });
       }
       break;
     case 'z':
@@ -900,6 +999,18 @@ function animate() {
     if (b.settling) continue; // settling 中的珠不應被浮動覆蓋（雙保險）
     const t = performance.now() * 0.0018;
     b.mesh.position.y = b.floatBase + Math.sin(t + (b.x + b.z) * 0.5) * 0.04;
+  }
+
+  // 滿柱誤點紅閃：300ms 線性衰減後交還 idle 狀態
+  for (const t of tiles) {
+    if (!t.flashStart) continue;
+    const ft = (performance.now() - t.flashStart) / 300;
+    if (ft >= 1) {
+      t.flashStart = 0;
+      updateSelectionVisuals();
+    } else {
+      t.mesh.material.opacity = 0.5 * (1 - ft);
+    }
   }
 
   controls.update(); // damping 需要每幀 update
