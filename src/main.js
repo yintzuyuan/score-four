@@ -729,13 +729,54 @@ function updateTurnUI() {
   dot.classList.toggle('p2', currentPlayer === 2);
   document.getElementById('turn-label').textContent = currentPlayer === 1 ? '朱方落子' : '青方落子';
   document.getElementById('turn-num').textContent = `第 ${moveHistory.length + 1} 手`;
+  document.querySelector('.score-cell.p1').classList.toggle('active', currentPlayer === 1);
+  document.querySelector('.score-cell.p2').classList.toggle('active', currentPlayer === 2);
 }
 function updateScoreboard() {
   document.getElementById('score-p1').textContent = scores[1];
   document.getElementById('score-p2').textContent = scores[2];
 }
 
-document.getElementById('btn-new').addEventListener('click', () => newGame(true));
+/* === 通用確認卡：對局中的破壞性操作先確認 === */
+const confirmOverlay = document.getElementById('confirm-overlay');
+let confirmOnOk = null;
+
+function showConfirm({ title, body, okLabel, onOk }) {
+  document.getElementById('confirm-title').textContent = title;
+  document.getElementById('confirm-body').textContent = body;
+  document.getElementById('confirm-ok').textContent = okLabel;
+  confirmOnOk = onOk;
+  confirmOverlay.hidden = false;
+}
+function hideConfirm() {
+  confirmOverlay.hidden = true;
+  confirmOnOk = null;
+}
+function isConfirmOpen() {
+  return !confirmOverlay.hidden;
+}
+document.getElementById('confirm-ok').addEventListener('click', () => {
+  const fn = confirmOnOk;
+  hideConfirm();
+  fn?.();
+});
+document.getElementById('confirm-cancel').addEventListener('click', hideConfirm);
+document.getElementById('confirm-backdrop').addEventListener('click', hideConfirm);
+
+function requestNewGame() {
+  if (!gameOver && moveHistory.length >= 2) {
+    showConfirm({
+      title: '重新開局？',
+      body: '目前對局尚未結束，重新開局將清空棋盤。',
+      okLabel: '重新開局',
+      onOk: () => newGame(true),
+    });
+  } else {
+    newGame(true);
+  }
+}
+
+document.getElementById('btn-new').addEventListener('click', requestNewGame);
 document.getElementById('btn-undo').addEventListener('click', undoMove);
 document.getElementById('btn-reset-view').addEventListener('click', resetView);
 document.getElementById('winner-replay').addEventListener('click', () => newGame(true));
@@ -906,8 +947,10 @@ document.addEventListener('keydown', (e) => {
       dispatchSelection({ type: 'confirm' });
       break;
     case 'Escape':
-      // 優先序：規則 overlay > 勝負卡片 > 取消選取
-      if (isRulesOpen()) {
+      // 優先序：確認卡 > 規則 overlay > 勝負卡片 > 取消選取
+      if (isConfirmOpen()) {
+        hideConfirm();
+      } else if (isRulesOpen()) {
         hideRules();
       } else if (gameOver && !document.getElementById('winner-card').hidden) {
         hideWinnerCard();
@@ -925,7 +968,7 @@ document.addEventListener('keydown', (e) => {
       break;
     case 'n':
     case 'N':
-      newGame(true);
+      requestNewGame();
       break;
     case '[':
       rotateAzimuthByKey(-KEY_ROTATE_STEP_DEG);
