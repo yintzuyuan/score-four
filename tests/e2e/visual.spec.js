@@ -43,17 +43,19 @@ test('落 5 手後的棋盤 baseline', async ({ page }) => {
   await page.goto('/');
   await waitForStableScene(page);
 
-  // 朱、青交替落子在 (1,1) 與 (2,2) — 各 2/3 顆
-  await page.keyboard.press('ArrowUp'); // 啟動游標 (1,1)
-  await page.keyboard.press('Enter'); // P1
+  // 落子後選取自動清空：中央柱用「Enter 初始化 + Enter 落子」，別柱先移開再落
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter'); // P1 朱 中央柱 y=0
   await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowRight'); // 移到 (2,2)
-  await page.keyboard.press('Enter'); // P2
-  await page.keyboard.press('Enter'); // P3 同柱 (2,2)
-  await page.keyboard.press('ArrowUp');
-  await page.keyboard.press('ArrowLeft'); // 回 (1,1)
-  await page.keyboard.press('Enter'); // P4
-  await page.keyboard.press('Enter'); // P5
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter'); // P2 青 別柱 y=0
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter'); // P3 朱 別柱 y=1
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter'); // P4 青 中央柱 y=1
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter'); // P5 朱 中央柱 y=2
 
   await waitForStableScene(page, 1500); // 等棋珠落地
   await expect(page).toHaveScreenshot('after-5-moves.png', {
@@ -66,27 +68,23 @@ test('勝負畫面 baseline', async ({ page }) => {
   await page.goto('/');
   await waitForStableScene(page);
 
-  // 朱方同柱 (1,1) 連 4
-  await page.keyboard.press('ArrowUp');
-  await page.keyboard.press('Enter'); // 朱 (1,1) y=0
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowLeft'); // 移到 (0,0)
-  await page.keyboard.press('Enter'); // 青 (0,0) y=0
-  await page.keyboard.press('ArrowUp');
-  await page.keyboard.press('ArrowRight'); // 回 (1,1)
-  await page.keyboard.press('Enter'); // 朱 (1,1) y=1
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowLeft');
-  await page.keyboard.press('Enter'); // 青 (0,0) y=1
-  await page.keyboard.press('ArrowUp');
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('Enter'); // 朱 (1,1) y=2
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowLeft');
-  await page.keyboard.press('Enter'); // 青 (0,0) y=2
-  await page.keyboard.press('ArrowUp');
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('Enter'); // 朱 (1,1) y=3 — 勝
+  // 朱方中央柱連 4（落子後選取自動清空，每手重新初始化選取）
+  const redDrop = async () => {
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+  };
+  const blueDrop = async () => {
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Enter');
+  };
+  await redDrop(); // 朱 中央柱 y=0
+  await blueDrop(); // 青 別柱 y=0
+  await redDrop(); // 朱 中央柱 y=1
+  await blueDrop(); // 青 別柱 y=1
+  await redDrop(); // 朱 中央柱 y=2
+  await blueDrop(); // 青 別柱 y=2
+  await redDrop(); // 朱 中央柱 y=3 — 勝
 
   // 連線出現 (1080ms) + 棋珠飄浮 + 卡片入場 (1600ms) 完整跑完
   await expect(page.locator('#winner-card')).toBeVisible({ timeout: 4000 });

@@ -8,7 +8,7 @@ function ctx(overrides = {}) {
 
 function fullColumnBoard(x, z) {
   const board = newBoard();
-  for (let y = 0; y < SIZE; y++) board[x][z][y] = ((y % 2) + 1);
+  for (let y = 0; y < SIZE; y++) board[x][z][y] = (y % 2) + 1;
   return board;
 }
 
