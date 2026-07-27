@@ -52,6 +52,18 @@
 
   <div class="hud tl-sub" id="status-msg">拖拽旋轉視角 · 點一下選柱、再點一下落子 · 方向鍵 + Enter</div>
 
+  <!-- 羅盤：偏離預設視角才浮現，點擊回正（取代 footer 重置視角按鈕） -->
+  <button class="compass" id="compass" aria-label="重置視角" title="重置視角（R）">
+    <svg viewBox="0 0 40 40" aria-hidden="true">
+      <circle class="compass-ring" cx="20" cy="20" r="17" />
+      <circle class="compass-tick" cx="20" cy="4.5" r="1.6" />
+      <g id="compass-needle">
+        <path class="compass-needle-n" d="M20 7 L23.4 20 L16.6 20 Z" />
+        <path class="compass-needle-s" d="M20 33 L16.6 20 L23.4 20 Z" />
+      </g>
+    </svg>
+  </button>
+
   <!-- 勝負時刻的柔和 vignette（純 CSS radial-gradient，零 GPU 成本） -->
   <div class="vignette" id="vignette"></div>
 
@@ -208,7 +220,6 @@
     <button class="btn primary" id="btn-new">新局</button>
     <button class="btn" id="btn-mode">對戰</button>
     <button class="btn" id="btn-undo">悔棋</button>
-    <button class="btn" id="btn-reset-view">重置視角</button>
     <button class="btn" id="btn-rules">規則</button>
   </div>
   <div class="hint">
