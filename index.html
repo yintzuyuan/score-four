@@ -129,6 +129,25 @@
     </aside>
   </div>
 
+  <!-- 通用確認卡：對局中的破壞性操作先確認（新局、切換對戰設定） -->
+  <div class="rules-overlay" id="confirm-overlay" hidden>
+    <div class="rules-backdrop" id="confirm-backdrop"></div>
+    <aside
+      class="rules-card confirm-card"
+      role="dialog"
+      aria-labelledby="confirm-title"
+      aria-modal="true"
+    >
+      <div class="rules-eyebrow">確認 · CONFIRM</div>
+      <h2 class="rules-title" id="confirm-title">重新開局？</h2>
+      <p class="confirm-body" id="confirm-body">目前對局尚未結束，重新開局將清空棋盤。</p>
+      <div class="winner-actions">
+        <button class="btn primary" id="confirm-ok">重新開局</button>
+        <button class="btn" id="confirm-cancel">繼續對局</button>
+      </div>
+    </aside>
+  </div>
+
   <!-- 勝負題詞卡：editorial 章節終頁風格 -->
   <aside class="winner-colophon" id="winner-card" hidden>
     <button class="winner-close" id="winner-close" aria-label="關閉題詞">×</button>

@@ -44,7 +44,7 @@ test('悔棋（Z 鍵）：回到上一手', async ({ page }) => {
   await expect(page.locator('#turn-label')).toHaveText('青方落子');
 });
 
-test('新局按鈕：重置局面但保留分數', async ({ page }) => {
+test('新局按鈕：對局中先確認、確認後重置局面但保留分數', async ({ page }) => {
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter'); // 落子後選取清空：先初始化
@@ -52,9 +52,40 @@ test('新局按鈕：重置局面但保留分數', async ({ page }) => {
   await expect(page.locator('#turn-num')).toHaveText('第 3 手');
 
   await page.locator('#btn-new').click();
+  await expect(page.locator('#confirm-overlay')).toBeVisible();
+  await page.locator('#confirm-ok').click();
+  await expect(page.locator('#confirm-overlay')).toBeHidden();
   await expect(page.locator('#turn-label')).toHaveText('朱方落子');
   await expect(page.locator('#turn-num')).toHaveText('第 1 手');
   await expect(page.locator('#score-p1')).toHaveText('0');
+});
+
+test('新局確認卡：取消後局面不變', async ({ page }) => {
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#turn-num')).toHaveText('第 3 手');
+
+  await page.locator('#btn-new').click();
+  await expect(page.locator('#confirm-overlay')).toBeVisible();
+  await page.locator('#confirm-cancel').click();
+  await expect(page.locator('#confirm-overlay')).toBeHidden();
+  await expect(page.locator('#turn-num')).toHaveText('第 3 手');
+});
+
+test('空盤按新局：直接重開不出確認卡', async ({ page }) => {
+  await page.locator('#btn-new').click();
+  await expect(page.locator('#confirm-overlay')).toBeHidden();
+  await expect(page.locator('#turn-num')).toHaveText('第 1 手');
+});
+
+test('回合指示：落子後記分板 active 切到對方', async ({ page }) => {
+  await expect(page.locator('.score-cell.p1')).toHaveClass(/active/);
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.score-cell.p2')).toHaveClass(/active/);
+  await expect(page.locator('.score-cell.p1')).not.toHaveClass(/active/);
 });
 
 test('快捷鍵 N：開新局', async ({ page }) => {

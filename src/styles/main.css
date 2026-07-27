@@ -148,6 +148,27 @@ canvas {
   color: var(--p2-glow);
 }
 
+/* 回合指示強化：當前玩家 dot 呼吸微動效、記分板非當前方降透明度 */
+@keyframes turn-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.22);
+  }
+}
+.turn-card .dot {
+  animation: turn-pulse 2.4s ease-in-out infinite;
+}
+.scoreboard .score-cell {
+  opacity: 0.45;
+  transition: opacity 0.3s ease;
+}
+.scoreboard .score-cell.active {
+  opacity: 1;
+}
+
 footer {
   padding: 14px 28px;
   border-top: 1px solid var(--line);
@@ -651,6 +672,21 @@ button.btn.primary:hover {
   background: var(--accent);
 }
 
+/* 通用確認卡：沿用 rules-card 骨架、縮小為對話框尺度 */
+.confirm-card {
+  width: min(400px, calc(100vw - 48px));
+  padding: 44px 44px 36px;
+}
+.confirm-card .rules-title {
+  font-size: 34px;
+}
+.confirm-body {
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--ink-dim);
+  margin: 14px 0 26px;
+}
+
 @media (max-width: 720px) {
   .rules-card {
     width: calc(100vw - 32px);
@@ -768,11 +804,33 @@ button.btn.primary:hover {
   .splash-eyebrow,
   .splash-title,
   .splash-sub,
-  .splash-skip {
+  .splash-skip,
+  .turn-card .dot {
     animation: none;
   }
   #canvas-wrap {
     transition: opacity 0.2s ease;
+  }
+}
+
+/* 觸控裝置：按鈕觸控目標 ≥ 44px */
+@media (pointer: coarse) {
+  button.btn {
+    min-height: 44px;
+    padding: 10px 16px;
+  }
+}
+
+/* 直向手機：讓出空間給 canvas 與觸控按鈕 */
+@media (max-width: 600px) {
+  footer .hint {
+    display: none;
+  }
+  header .meta {
+    display: none;
+  }
+  .hud.tl-sub {
+    display: none;
   }
 }
 
